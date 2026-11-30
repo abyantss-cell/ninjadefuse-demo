@@ -1,5 +1,5 @@
 'use strict';
-let state = null, busy = false, previous = '';
+let state = null, busy = false, previous = '', sessionRequest = null, refreshRequest = null;
 const notice = document.querySelector('#notice');
 function message(text, error=false) { notice.textContent=text; notice.classList.toggle('error',error); }
 function element(tag, text, cls) { const e=document.createElement(tag); if(text)e.textContent=text; if(cls)e.className=cls; return e; }
@@ -20,8 +20,11 @@ async function request(path, data, token=browserToken) {
 async function api(path,data) {
  if(!API_BASE)throw new Error('Адрес тестового сервера ещё не настроен.');
  if(!browserToken){
-  const session=await request('/api/session',{},'');browserToken=session.token;
-  try {localStorage.setItem(storageKey,browserToken);} catch (_) {}
+  if(!sessionRequest)sessionRequest=request('/api/session',{},'').then(session=>{
+   browserToken=session.token;
+   try {localStorage.setItem(storageKey,browserToken);} catch (_) {}
+  }).finally(()=>{sessionRequest=null;});
+  await sessionRequest;
  }
  try {return await request(path,data);}
  catch(e){
@@ -58,7 +61,13 @@ function render() {
 }
 
 async function refresh(force=false) {
- try {const next=await api('/api/state');const serialized=JSON.stringify(next);state=next;if(notice.classList.contains('error'))message('');if(force||serialized!==previous){render();previous=serialized;}}
- catch(e){document.querySelectorAll('.checkout button').forEach(b=>b.disabled=true);message('Сервер теста сейчас недоступен. Компьютер с ботом должен быть включён. '+e.message,true);previous='';}
+ if(refreshRequest)return refreshRequest;
+ refreshRequest=refreshOnce(force).finally(()=>{refreshRequest=null;});
+ return refreshRequest;
 }
-refresh();setInterval(()=>{if(!busy)refresh();},5000);
+async function refreshOnce(force=false) {
+ try {const next=await api('/api/state');const serialized=JSON.stringify(next);state=next;if(notice.classList.contains('error'))message('');if(force||serialized!==previous){render();previous=serialized;}}
+ catch(e){document.querySelectorAll('.checkout button').forEach(b=>b.disabled=true);message('Не удалось соединиться с сервером теста. Попробуйте обновить страницу через минуту. Если ошибка повторится, сообщите Сергею.',true);document.querySelector('#sessions').querySelectorAll('p').forEach(p=>{if(p.textContent==='Загружаем расписание…')p.textContent='Расписание временно недоступно.';});previous='';}
+}
+refresh();setInterval(()=>{if(!busy&&!document.hidden)refresh();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh();});
