@@ -20,12 +20,21 @@ function render(){
  $('price').hidden=paid;$('offer-note').hidden=paid;$('status').hidden=!paid;
  $('status').textContent='Оплата прошла · билет готов';
  $('eyebrow').textContent=paid?'ТВОЙ БИЛЕТ НА СТРИМ':'bagiralenina';$('preview-title').textContent=paid?'Ты в деле.':'Выход силы';$('preview-sub').textContent=paid?'Увидимся '+day+' в '+time(s.starts)+'.':'Онлайн-тренировка';
- button.textContent=busy?'Подождите…':paid?'Перейти к эфиру':state.checkout_enabled&&state.delivery_mode==='web'?'Купить билет':'Запись скоро откроется';
+ button.textContent=busy?'Подождите…':paid?'Перейти к эфиру':state.checkout_enabled&&state.delivery_mode==='web'?'Купить билет в Telegram':'Запись скоро откроется';
  button.disabled=busy||(!paid&&(!state.checkout_enabled||!state.bot_online||state.local_test||state.delivery_mode!=='web'));
 }
 async function refresh(){if(refreshing||busy)return;refreshing=true;try{state=await api('/api/state');if(!selected&&state.sessions[0]){selected=String(state.sessions[0].id);history.replaceState(null,'','?session='+encodeURIComponent(selected));}note('');render();}catch(e){note(e.message);$('action').disabled=true;}finally{refreshing=false;}}
 $('action').onclick=async()=>{if(busy||!state)return;const s=state.sessions.find(x=>String(x.id)===selected);if(!s)return;
  if(['ready','waiting'].includes(s.status)&&state.delivery_mode==='web'){location.href='watch.html?session='+encodeURIComponent(selected);return;}
- busy=true;render();try{const r=await api('/api/pay',{session:Number(selected),accepted:true});const u=new URL(r.url);if(u.protocol!=='https:'||u.hostname!=='bagiralenina.payform.ru')throw Error('Некорректная ссылка оплаты');location.assign(u.href);}catch(e){note(e.message);}finally{busy=false;render();}};
+ location.assign('https://t.me/ninjadefuse_bot?start=lesson_'+encodeURIComponent(selected));};
 document.querySelector('.account').onclick=()=>$('profile-dialog').showModal();$('close').onclick=()=>$('profile-dialog').close();document.querySelector('.menu-toggle').onclick=()=>$('menu-dialog').showModal();$('menu-close').onclick=()=>$('menu-dialog').close();$('menu-ticket').onclick=()=>{$('menu-dialog').close();$('profile-dialog').showModal()};
-refresh();setInterval(refresh,5000);
+async function start(){
+ const claim=new URLSearchParams(location.hash.slice(1)).get('ticket');
+ if(claim){
+  history.replaceState(null,'',location.pathname+location.search);
+  try{const r=await fetch(API+'/api/ticket/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim}),cache:'no-store'});const result=await r.json();if(!r.ok)throw Error(result.error||'Получите новую ссылку в боте.');token=result.token;localStorage.setItem('practic_session',token);selected=String(result.session);history.replaceState(null,'','?session='+encodeURIComponent(selected));}
+  catch(e){note(e.message);$('action').disabled=false;$('action').textContent='Получить ссылку в боте';$('action').onclick=()=>location.assign('https://t.me/ninjadefuse_bot?start=ticket_'+encodeURIComponent(selected||''));return;}
+ }
+ await refresh();setInterval(refresh,5000);
+}
+start();
