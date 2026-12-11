@@ -1,0 +1,54 @@
+<!doctype html><html lang="ru"><head><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Practic · тест эфира</title><style> :root{color-scheme:dark;--green:#a3ff60;--muted:#8db477;--line:#a3ff6030}
+*{box-sizing:border-box}
+body{margin:0;background:#050505;color:var(--green)}
+#entry{min-height:100dvh;display:grid;place-items:center;padding:24px 0;font:16px Arial,sans-serif}
+#ticket{width:min(392px,calc(100% - 40px));padding:32px;border:1px solid var(--line);border-radius:20px;background:#090c08;box-shadow:0 24px 80px #0008}
+h1{font:clamp(36px,10vw,46px)/1.05 Arial,sans-serif;font-weight:700;letter-spacing:-2px;color:var(--green);margin:24px 0}
+#entry p{line-height:1.5;color:var(--muted)}
+#entry input,#entry button{width:100%;padding:16px;border-radius:12px;font:inherit}
+#entry input{margin:12px 0;border:1px solid var(--line);background:#050805;color:var(--green)}
+#entry input::placeholder{color:var(--muted);opacity:1}
+#entry button{background:var(--green);color:#071002;border:1px solid var(--green);margin-top:20px;cursor:pointer;font-weight:700;min-height:54px}
+#entry button:hover{background:#b8ff85}
+#entry button:disabled{opacity:.55;cursor:wait}
+#entry input:focus-visible,#entry button:focus-visible,#viewer-exit:focus-visible{outline:2px solid var(--green);outline-offset:4px}
+#status{line-height:1.5;font-size:14px;margin-bottom:0}
+#zmmtg-root{display:none}.tag{font-size:10px;letter-spacing:2px;color:var(--green)}#entry a{color:var(--green)}
+@media(max-height:540px){#entry{padding:16px 0}#ticket{padding:20px}h1{margin:16px 0}}
+/* Dedicated viewer chrome; SDK dialogs/errors remain accessible. */
+body.watching{background:#090909;overflow:hidden}
+body.watching #viewer-exit{display:block}
+#viewer-exit{display:none;position:fixed;z-index:2147483647;right:16px;top:max(16px,env(safe-area-inset-top));border:1px solid #a3ff6050;border-radius:24px;background:#080c08ed;color:#a3ff60;padding:12px 22px;font:15px Arial;cursor:pointer}
+#zmmtg-root .footer,#zmmtg-root #wc-footer,#zmmtg-root .meeting-app>.meeting-header{display:none!important}
+
+body.watching #zmmtg-root .speaker-active-container__video-frame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;transform:none!important;background:#090909!important;z-index:100000!important}
+body.watching .speaker-active-container__video-frame video-player,body.watching .speaker-active-container__video-frame video-player>div{display:block!important;width:100%!important;height:100%!important}
+body.watching .speaker-active-container__video-frame video{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;transform:none!important;margin:0!important}
+</style></head><body><button id="viewer-exit" type="button">Выйти</button><main id="entry"><section id="ticket"><h1>Твой стрим</h1><p>30 минут · Выход силы</p><input id="name" aria-label="Имя зрителя" placeholder="Как тебя зовут?" maxlength="60"><button id="join">Смотреть эфир</button><p id="status" role="status">Доступ к эфиру проверяется по оплаченному билету.</p></section></main><script>
+const statusEl=document.getElementById('status'),button=document.getElementById('join');
+let sdkReady=false, joinTimer;
+async function loadSDK(){if(sdkReady)return;const v='6.10.5';for(const path of ['lib/vendor/react.min.js','lib/vendor/react-dom.min.js','lib/vendor/redux.min.js','lib/vendor/redux-thunk.min.js','lib/vendor/react-redux.min.js','lib/vendor/lodash.min.js'])await script(`https://source.zoom.us/${v}/${path}`);await script(`https://source.zoom.us/zoom-meeting-${v}.min.js`);ZoomMtg.setZoomJSLib(`https://source.zoom.us/${v}/lib`,'/av');ZoomMtg.preLoadWasm();ZoomMtg.prepareWebSDK();sdkReady=true;}
+function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Не удалось загрузить Zoom. Проверь соединение.'));document.head.appendChild(s);});}
+function fail(e){clearTimeout(joinTimer);document.body.classList.remove('watching');document.getElementById('entry').style.display='grid';const root=document.getElementById('zmmtg-root');if(root)root.style.display='none';button.disabled=false;statusEl.textContent=Number(e.errorCode)===4012?'Zoom требует авторизацию зрителя или разрешение на анонимный вход.':e.message||e.reason||'Zoom не подключился. Проверь, запущен ли эфир.';}
+button.onclick=async()=>{button.disabled=true;statusEl.textContent='Подключаем Zoom…';try{const token=localStorage.getItem('practic_session');const session=Number(new URLSearchParams(location.search).get('session'));if(!token||!Number.isInteger(session)||session<1)throw Error('Откройте билет в браузере, где была оплата.');const headers={Authorization:'Bearer '+token};const sr=await fetch('https://api.gloomnotgloom.com/api/state',{headers,cache:'no-store'});const state=await sr.json();if(!sr.ok)throw Error('Не удалось проверить билет. Обратитесь в поддержку.');const r=await fetch('https://api.gloomnotgloom.com/api/stream/join',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({session})});const c=await r.json();if(!r.ok)throw Error(c.error);await loadSDK();document.getElementById('zmmtg-root').style.display='block';document.body.classList.add('watching');joinTimer=setTimeout(()=>fail({message:'Zoom не подтвердил подключение. Проверь, что запущена нужная конференция, и повтори вход.'}),30000);ZoomMtg.init({leaveUrl:new URL('index.html',location.href).href,patchJsMedia:true,
+ disablePreview:true,enableWaitingRoomPreview:false,
+ showMeetingHeader:false,videoHeader:false,isLockBottom:false,
+ defaultView:'speaker',enableHD:true,isSupportChat:false,isSupportQA:false,
+ isSupportPolling:false,isSupportNonverbal:false,isSupportBreakout:false,
+ screenShare:false,disableInvite:true,disableRecord:true,
+ disableCallOut:true,disableZoomPhone:true,meetingInfo:[],
+ leaveOnPageUnload:true,isShowJoiningErrorDialog:false,
+ success:()=>{document.getElementById('entry').style.display='none';ZoomMtg.join({...c,userName:document.getElementById('name').value.trim()||'Зритель',success:()=>{clearTimeout(joinTimer);document.getElementById('entry').style.display='none';document.body.classList.add('watching');setTimeout(inspectViewer,2000);},error:fail});},error:fail});}catch(e){fail(e);}};
+document.getElementById('viewer-exit').onclick=()=>{ZoomMtg.leaveMeeting({success:()=>location.replace('index.html'),error:()=>location.replace('index.html')});};
+function inspectViewer(){
+ const hideHints=()=>{for(const el of document.querySelectorAll('#zmmtg-root div,#zmmtg-root span')){
+  if(el.children.length)continue;
+  const text=el.textContent.trim();
+  if(!/^(Please enable access to your|A new home for Zoom AI|Your browser is preventing access to your|Cannot detect your microphone)/.test(text))continue;
+  let target=el;
+  for(let parent=el.parentElement;parent&&parent.id!=='zmmtg-root';parent=parent.parentElement){const r=parent.getBoundingClientRect();if(r.height>220||parent.textContent.length>600||parent.querySelector('video,canvas'))break;target=parent;}
+  target.style.setProperty('display','none','important');
+ }};
+ hideHints();new MutationObserver(hideHints).observe(document.getElementById('zmmtg-root'),{childList:true,subtree:true});
+}
+</script></body></html>
