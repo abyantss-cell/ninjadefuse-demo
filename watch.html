@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Practic · тест эфира</title><style> :root{color-scheme:dark;--green:#a3ff60;--muted:#8db477;--line:#a3ff6030}
+<!doctype html><html lang="ru"><head><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Прямой эфир · bagiralenina</title><style> :root{color-scheme:dark;--green:#a3ff60;--muted:#8db477;--line:#a3ff6030}
 *{box-sizing:border-box}
 body{margin:0;background:#050505;color:var(--green)}
 #entry{min-height:100dvh;display:grid;place-items:center;padding:24px 0;font:16px Arial,sans-serif}
@@ -24,13 +24,32 @@ body.watching #viewer-exit{display:block}
 body.watching #zmmtg-root .speaker-active-container__video-frame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;transform:none!important;background:#090909!important;z-index:100000!important}
 body.watching .speaker-active-container__video-frame video-player,body.watching .speaker-active-container__video-frame video-player>div{display:block!important;width:100%!important;height:100%!important}
 body.watching .speaker-active-container__video-frame video{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;transform:none!important;margin:0!important}
-</style></head><body><button id="viewer-exit" type="button">Выйти</button><main id="entry"><section id="ticket"><h1>Твой стрим</h1><p>30 минут · Выход силы</p><input id="name" aria-label="Имя зрителя" placeholder="Как тебя зовут?" maxlength="60"><button id="join">Смотреть эфир</button><p id="status" role="status">Доступ к эфиру проверяется по оплаченному билету.</p></section></main><script>
+</style></head><body><button id="viewer-exit" type="button">Выйти</button><main id="entry"><section id="ticket"><h1>Прямой эфир</h1><input id="name" type="hidden" value="Зритель"><button id="join">Смотреть эфир</button><p id="status" role="status">Подключаем к эфиру…</p></section></main><script>
 const statusEl=document.getElementById('status'),button=document.getElementById('join');
-let sdkReady=false, joinTimer;
+let sdkReady=false, joinTimer, viewerToken='';
+try { viewerToken=localStorage.getItem('practic_session')||''; } catch (_) {}
+async function admitViewer(){
+ const claim=new URLSearchParams(location.hash.slice(1)).get('ticket');
+ if(!claim)return;
+ const r=await fetch('https://api.gloomnotgloom.com/api/ticket/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim}),cache:'no-store'});
+ const v=await r.json();
+ if(!r.ok){
+  // Reopening a consumed link is allowed only with an already-authorized browser session.
+  if(viewerToken){
+   const check=await fetch('https://api.gloomnotgloom.com/api/state',{headers:{Authorization:'Bearer '+viewerToken},cache:'no-store'});
+   const st=await check.json();const sid=Number(new URLSearchParams(location.search).get('session'));
+   if(check.ok&&st.sessions.some(s=>s.id===sid&&['ready','waiting'].includes(s.status))){history.replaceState(null,'',location.pathname+'?session='+sid);return;}
+  }
+  throw Error(v.error||'Откройте новую ссылку из Telegram.');
+ }
+ viewerToken=v.token;
+ try { localStorage.setItem('practic_session',viewerToken); } catch (_) {}
+ history.replaceState(null,'',location.pathname+'?session='+encodeURIComponent(v.session));
+}
 async function loadSDK(){if(sdkReady)return;const v='6.10.5';for(const path of ['lib/vendor/react.min.js','lib/vendor/react-dom.min.js','lib/vendor/redux.min.js','lib/vendor/redux-thunk.min.js','lib/vendor/react-redux.min.js','lib/vendor/lodash.min.js'])await script(`https://source.zoom.us/${v}/${path}`);await script(`https://source.zoom.us/zoom-meeting-${v}.min.js`);ZoomMtg.setZoomJSLib(`https://source.zoom.us/${v}/lib`,'/av');ZoomMtg.preLoadWasm();ZoomMtg.prepareWebSDK();sdkReady=true;}
 function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Не удалось загрузить Zoom. Проверь соединение.'));document.head.appendChild(s);});}
 function fail(e){clearTimeout(joinTimer);document.body.classList.remove('watching');document.getElementById('entry').style.display='grid';const root=document.getElementById('zmmtg-root');if(root)root.style.display='none';button.disabled=false;statusEl.textContent=Number(e.errorCode)===4012?'Zoom требует авторизацию зрителя или разрешение на анонимный вход.':e.message||e.reason||'Zoom не подключился. Проверь, запущен ли эфир.';}
-button.onclick=async()=>{button.disabled=true;statusEl.textContent='Подключаем Zoom…';try{const token=localStorage.getItem('practic_session');const session=Number(new URLSearchParams(location.search).get('session'));if(!token||!Number.isInteger(session)||session<1)throw Error('Откройте билет в браузере, где была оплата.');const headers={Authorization:'Bearer '+token};const sr=await fetch('https://api.gloomnotgloom.com/api/state',{headers,cache:'no-store'});const state=await sr.json();if(!sr.ok)throw Error('Не удалось проверить билет. Обратитесь в поддержку.');const r=await fetch('https://api.gloomnotgloom.com/api/stream/join',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({session})});const c=await r.json();if(!r.ok)throw Error(c.error);await loadSDK();document.getElementById('zmmtg-root').style.display='block';document.body.classList.add('watching');joinTimer=setTimeout(()=>fail({message:'Zoom не подтвердил подключение. Проверь, что запущена нужная конференция, и повтори вход.'}),30000);ZoomMtg.init({leaveUrl:new URL('index.html',location.href).href,patchJsMedia:true,
+button.onclick=async()=>{button.disabled=true;statusEl.textContent='Подключаем Zoom…';try{await admitViewer();const token=viewerToken;const session=Number(new URLSearchParams(location.search).get('session'));if(!token||!Number.isInteger(session)||session<1)throw Error('Откройте билет в браузере, где была оплата.');const headers={Authorization:'Bearer '+token};const sr=await fetch('https://api.gloomnotgloom.com/api/state',{headers,cache:'no-store'});const state=await sr.json();if(!sr.ok)throw Error('Не удалось проверить билет. Обратитесь в поддержку.');const r=await fetch('https://api.gloomnotgloom.com/api/stream/join',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({session})});const c=await r.json();if(!r.ok)throw Error(c.error);await loadSDK();document.getElementById('zmmtg-root').style.display='block';document.body.classList.add('watching');joinTimer=setTimeout(()=>fail({message:'Zoom не подтвердил подключение. Проверь, что запущена нужная конференция, и повтори вход.'}),30000);ZoomMtg.init({leaveUrl:new URL('index.html',location.href).href,patchJsMedia:true,
  disablePreview:true,enableWaitingRoomPreview:false,
  showMeetingHeader:false,videoHeader:false,isLockBottom:false,
  defaultView:'speaker',enableHD:true,isSupportChat:false,isSupportQA:false,
@@ -51,4 +70,5 @@ function inspectViewer(){
  }};
  hideHints();new MutationObserver(hideHints).observe(document.getElementById('zmmtg-root'),{childList:true,subtree:true});
 }
+button.onclick();
 </script></body></html>
