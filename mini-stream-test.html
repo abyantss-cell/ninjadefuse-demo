@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Прямой эфир · bagiralenina</title><script src="https://telegram.org/js/telegram-web-app.js?65"></script><style> :root{color-scheme:dark;--green:#a3ff60;--muted:#8db477;--line:#a3ff6030}
+<!doctype html><html lang="ru"><head><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Прямой эфир · bagiralenina</title><script src="https://telegram.org/js/telegram-web-app.js?65"></script><style> :root{color-scheme:dark;--green:#00ff00;--muted:#00ff00;--line:#00ff0030}
 *{box-sizing:border-box}
 body{margin:0;background:#050505;color:var(--green)}
 #entry{min-height:100dvh;display:grid;place-items:center;padding:24px 0;font:16px Arial,sans-serif}
@@ -9,7 +9,7 @@ h1{font:clamp(36px,10vw,46px)/1.05 Arial,sans-serif;font-weight:700;letter-spaci
 #entry input{margin:12px 0;border:1px solid var(--line);background:#050805;color:var(--green)}
 #entry input::placeholder{color:var(--muted);opacity:1}
 #entry button{background:var(--green);color:#071002;border:1px solid var(--green);margin-top:20px;cursor:pointer;font-weight:700;min-height:54px}
-#entry button:hover{background:#b8ff85}
+#entry button:hover{background:#00ff00}
 #entry button:disabled{opacity:.55;cursor:wait}
 #entry input:focus-visible,#entry button:focus-visible,#viewer-exit:focus-visible{outline:2px solid var(--green);outline-offset:4px}
 #status{line-height:1.5;font-size:14px;margin-bottom:0}
@@ -18,14 +18,14 @@ h1{font:clamp(36px,10vw,46px)/1.05 Arial,sans-serif;font-weight:700;letter-spaci
 /* Dedicated viewer chrome; SDK dialogs/errors remain accessible. */
 body.watching{background:#090909;overflow:hidden}
 body.watching #viewer-exit{display:block}
-#viewer-exit{display:none;position:fixed;z-index:2147483647;right:16px;top:calc(16px + var(--tg-content-safe-area-inset-top, 44px));border:1px solid #a3ff6050;border-radius:24px;background:#080c08ed;color:#a3ff60;padding:12px 22px;font:15px Arial;cursor:pointer}
+#viewer-exit{display:none;position:fixed;z-index:2147483647;right:16px;top:calc(16px + var(--tg-content-safe-area-inset-top, 44px));border:1px solid #00ff0050;border-radius:24px;background:#080c08ed;color:#00ff00;padding:12px 22px;font:15px Arial;cursor:pointer}
 #zmmtg-root .footer,#zmmtg-root #wc-footer,#zmmtg-root .meeting-app>.meeting-header{display:none!important}
 
 body.watching #zmmtg-root .speaker-active-container__video-frame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;transform:none!important;background:#090909!important;z-index:100000!important}
 body.watching .speaker-active-container__video-frame video-player,body.watching .speaker-active-container__video-frame video-player>div{display:block!important;width:100%!important;height:100%!important}
 body.watching .speaker-active-container__video-frame video{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;object-fit:contain!important;transform:none!important;margin:0!important}
 
-#ticket{border:0;background:transparent;box-shadow:none;text-align:center} #status{color:#a3ff60} #join[hidden]{display:none}
+#ticket{border:0;background:transparent;box-shadow:none;text-align:center} #status{color:#00ff00} #join[hidden]{display:none}
 
 .wait-header{position:absolute;top:calc(28px + var(--tg-content-safe-area-inset-top,env(safe-area-inset-top,0px)));left:24px;right:24px;display:flex;align-items:center;justify-content:center}
 .wait-logo{width:min(240px,65vw);height:auto;filter:drop-shadow(0 -1px 0 #fff8) drop-shadow(0 3px 1px #000a)}
@@ -35,7 +35,7 @@ body.watching .speaker-active-container__video-frame video{position:fixed!import
 #wait-title{font:600 clamp(24px,6vw,32px)/1.2 Arial;letter-spacing:-.6px;margin:24px 0 16px}
 #wait-clock{font:500 clamp(48px,14vw,72px)/1 Arial;letter-spacing:-2px;font-variant-numeric:tabular-nums}
 #wait-date{font:14px/1.5 Arial;color:#999;margin:20px 0}
-.wait-spinner{width:36px;height:36px;margin:0 auto 28px;border:2px solid #a3ff6020;border-top-color:#a3ff60;border-radius:50%;animation:wait-spin 1.4s linear infinite}
+.wait-spinner{width:36px;height:36px;margin:0 auto 28px;border:2px solid #00ff0020;border-top-color:#00ff00;border-radius:50%;animation:wait-spin 1.4s linear infinite}
 @keyframes wait-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.wait-spinner{animation:none}}
 @media(max-height:500px){#entry{padding-top:110px}.wait-spinner{display:none}.wait-header{top:16px}.wait-logo{width:170px}}
