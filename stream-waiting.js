@@ -28,6 +28,7 @@ window.waitForTrainer=async function(headers,session,csrf){
     date.textContent=day.format(new Date(starts*1000))+' · '+fmt.format(new Date(starts*1000))+'–'+fmt.format(new Date(state.ends*1000))+' МСК';tick();
     if(state.status==='ended'){ended=true;const e=Error('Занятие завершено.');e.terminal=true;throw e;}
     if(state.status==='live'){
+     window.streamSchedule={starts:state.starts,ends:state.ends};
      title.textContent='Подключаем к эфиру';clock.textContent='';hint.textContent='Тренер уже здесь';return;
     }
     hint.textContent=state.status==='unavailable'?'Проверяем соединение. Подключимся автоматически.':state.status==='scheduled'?'Вход откроется за 15 минут до начала.':'Ждём тренера. Эфир включится автоматически.';
