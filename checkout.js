@@ -30,7 +30,7 @@ $('action').onclick=async()=>{if(busy||!state)return;const s=state.sessions.find
  if(['ready','waiting'].includes(s.status)&&state.delivery_mode==='web'){location.href='https://t.me/moiangel777_bot?start=ticket_'+encodeURIComponent(selected);return;}
  if(!state.telegram_bound){location.assign('https://t.me/moiangel777_bot?start=lesson_'+encodeURIComponent(selected));return;}
  busy=true;render();
- try{const order=await api('/api/pay',{session:Number(selected),accepted:true,widget:true});await PracticWidget.open(order);note('После подтверждения оплаты билет появится здесь и в боте.');}
+ try{const order=await api('/api/pay',{session:Number(selected),accepted:true,widget:true});await PracticWidget.open(order);note('После подтверждения оплаты билет появится здесь и в Telegram.');}
  catch(e){note(e.message);}finally{busy=false;render();}
 };
 window.addEventListener('practic-payment-status',e=>{
@@ -43,8 +43,8 @@ async function start(){
  const fragment=new URLSearchParams(location.hash.slice(1)),purchase=fragment.get('purchase'),claim=purchase||fragment.get('ticket');
  if(claim){
   history.replaceState(null,'',location.pathname+location.search);
-  try{const r=await fetch(API+(purchase?'/api/checkout/redeem':'/api/ticket/redeem'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim}),cache:'no-store'});const result=await r.json();if(!r.ok)throw Error(result.error||'Получите новую ссылку в боте.');token=result.token;saveToken(token);selected=String(result.session);history.replaceState(null,'','?session='+encodeURIComponent(selected));}
-  catch(e){note(e.message);$('action').disabled=false;$('action').textContent='Получить ссылку в боте';$('action').onclick=()=>location.assign('https://t.me/moiangel777_bot?start='+(purchase?'lesson_':'ticket_')+encodeURIComponent(selected||''));return;}
+  try{const r=await fetch(API+(purchase?'/api/checkout/redeem':'/api/ticket/redeem'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claim}),cache:'no-store'});const result=await r.json();if(!r.ok)throw Error(result.error||'Получите новую ссылку в Telegram.');token=result.token;saveToken(token);selected=String(result.session);history.replaceState(null,'','?session='+encodeURIComponent(selected));}
+  catch(e){note(e.message);$('action').disabled=false;$('action').textContent='Получить ссылку в Telegram';$('action').onclick=()=>location.assign('https://t.me/moiangel777_bot?start='+(purchase?'lesson_':'ticket_')+encodeURIComponent(selected||''));return;}
  }
  await refresh();setInterval(refresh,5000);
 }
