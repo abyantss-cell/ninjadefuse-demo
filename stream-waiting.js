@@ -41,15 +41,15 @@ window.waitForTrainer=async function(headers,session,csrf){
 };
 
 window.showViewerProblem=function(e){
- const message=Number(e.errorCode)===4012?'Не удалось войти в эфир. Напишите нам в боте — поможем подключиться.':e.message||e.reason||'Не удалось подключиться. Проверьте интернет и попробуйте ещё раз.';
+ const message=Number(e.errorCode)===4012?'Не удалось войти в эфир. Напишите нам — поможем подключиться.':e.message||e.reason||'Не удалось подключиться. Проверьте интернет и попробуйте ещё раз.';
  const ended=/занятие завершено/i.test(message);
  document.getElementById('waiting-details').hidden=false;
  document.querySelector('.wait-spinner').hidden=true;
  document.getElementById('wait-title').textContent=ended?'Занятие завершено':'Не удалось подключиться';
  document.getElementById('wait-clock').textContent='';
  document.getElementById('wait-date').textContent='';
- document.getElementById('status').textContent=ended?'Доступ к эфиру закрыт. Запись не сохраняется. О ближайшей тренировке можно узнать в боте.':message;
+ document.getElementById('status').textContent=ended?'Доступ к эфиру закрыт. Запись не сохраняется. Напишите нам, чтобы узнать о ближайшей тренировке.':message;
  document.getElementById('join').hidden=ended;
  let back=document.getElementById('back-to-bot');
- if(!back){back=document.createElement('a');back.id='back-to-bot';back.href='https://t.me/moiangel777_bot';back.textContent='Вернуться в бот';back.style.cssText='display:inline-block;margin-top:24px;font:15px Arial;color:#00ff00';document.getElementById('ticket').append(back);}
+ if(!back){back=document.createElement('a');back.id='back-to-bot';back.href='https://t.me/moiangel777_bot';back.textContent='Вернуться в Telegram';back.style.cssText='display:inline-block;margin-top:24px;font:15px Arial;color:#00ff00';document.getElementById('ticket').append(back);}
 };
