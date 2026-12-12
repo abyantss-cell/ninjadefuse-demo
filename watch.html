@@ -57,7 +57,7 @@ button.onclick=async()=>{button.disabled=true;statusEl.textContent='Подклю
  screenShare:false,disableInvite:true,disableRecord:true,
  disableCallOut:true,disableZoomPhone:true,meetingInfo:[],
  leaveOnPageUnload:true,isShowJoiningErrorDialog:false,
- success:()=>{document.getElementById('entry').style.display='none';ZoomMtg.join({...c,userName:document.getElementById('name').value.trim()||'Зритель',success:()=>{clearTimeout(joinTimer);document.getElementById('entry').style.display='none';document.body.classList.add('watching');setTimeout(inspectViewer,2000);},error:fail});},error:fail});}catch(e){fail(e);}};
+ success:()=>{document.getElementById('entry').style.display='none';ZoomMtg.join({...c,userName:c.userName||'Зритель',success:()=>{clearTimeout(joinTimer);document.getElementById('entry').style.display='none';document.body.classList.add('watching');setTimeout(inspectViewer,2000);},error:fail});},error:fail});}catch(e){fail(e);}};
 document.getElementById('viewer-exit').onclick=()=>{ZoomMtg.leaveMeeting({success:()=>location.replace('index.html'),error:()=>location.replace('index.html')});};
 function inspectViewer(){
  const hideHints=()=>{for(const el of document.querySelectorAll('#zmmtg-root div,#zmmtg-root span')){
