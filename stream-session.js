@@ -20,3 +20,18 @@ window.watchStreamEnd=function(headers,session,csrf,onEnd){
  timer=setInterval(check,5000);
  window.addEventListener('pagehide',()=>{stopped=true;clearInterval(timer);},{once:true});
 };
+
+(function installLiveBadge(){
+ if(document.getElementById('stream-live-badge'))return;
+ const style=document.createElement('style');
+ style.textContent=`
+ .stream-live-badge{display:none;position:fixed;top:calc(var(--viewer-safe-top,env(safe-area-inset-top,0px)) + 90px);left:16px;z-index:2147483646;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:rgba(0,0,0,.38);color:#fff;font:600 15px/1.2 Arial,sans-serif;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:none}
+ body.watching .stream-live-badge{display:flex}
+ .stream-live-dot{width:10px;height:10px;border-radius:50%;background:#00ff00;flex:none}
+ @media(max-height:500px){.stream-live-badge{top:calc(var(--viewer-safe-top,env(safe-area-inset-top,0px)) + 64px);font-size:13px;padding:6px 10px}}
+ `;
+ document.head.appendChild(style);
+ const badge=document.createElement('div');badge.id='stream-live-badge';badge.className='stream-live-badge';
+ const dot=document.createElement('span');dot.className='stream-live-dot';dot.setAttribute('aria-hidden','true');
+ badge.append(dot,document.createTextNode('Прямой эфир'));document.body.appendChild(badge);
+})();
