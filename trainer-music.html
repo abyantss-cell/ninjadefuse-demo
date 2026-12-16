@@ -63,10 +63,15 @@ function render(){
  $('timer').textContent='0:'+String(Math.floor(t)).padStart(2,'0')+' / 0:48';
  $('bar').value=t;
  $('mode').textContent=state.running?'Играет':'На паузе';
- $('toggle').textContent=state.running?'Пауза':'Запустить';
+ if(state.version===0&&!state.running){
+   $('toggle').disabled=$('next').disabled=true;
+   $('toggle').textContent='Автостарт';
+   $('mode').textContent='Ждём Zoom';
+ }else $('toggle').textContent=state.running?'Пауза':'Продолжить';
  const audible=listen&&ctx?.state==='running';
  $('local').textContent=audible?'Выключить у меня':listen?'Вернуть звук':'Включить у меня';
  $('info').textContent=listen&&!audible?'Телефон приостановил музыку. Нажми «Вернуть звук».':'Запуск, пауза и смена трека действуют для всех. Громкость меняется только у тебя.';
+ if(!state.version&&!state.running)$('info').textContent=audible?'Звук готов. Музыка начнётся вместе с эфиром.':'Нажми «Включить у меня» перед входом в Zoom. Музыка начнётся вместе с эфиром.';
  if(!audible||!state.running){stop();return}
  if(!source||Math.abs((ctx.currentTime-started)%144-pos)>.35){
   stop();source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(gain);
