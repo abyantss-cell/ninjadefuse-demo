@@ -26,6 +26,56 @@ const $=id=>ui.getElementById(id),tg=window.Telegram?.WebApp;
 tg?.ready();tg?.expand();
 const session=Number(new URLSearchParams(location.search).get('session'));
 $('number').textContent=session?'Занятие №'+session:'';
+function cinema(coach){
+ const tg=window.Telegram?.WebApp;
+ const bar=document.createElement('div');
+ bar.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));bottom:calc(env(safe-area-inset-bottom) + '+(coach?'96px':'24px')+');z-index:2147483647';
+ document.body.append(bar);
+ bar.hidden=true;
+ const root=bar.attachShadow({mode:'open'});
+ root.innerHTML=`<style>button{display:grid;place-items:center;border:1px solid #ffffff36;width:46px;height:46px;background:#101411bb;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#fff;border-radius:50%;cursor:pointer}svg{width:21px;height:21px}span{position:absolute;bottom:54px;left:0;white-space:nowrap;background:#101411dc;border-radius:18px;color:white;font:14px system-ui;padding:8px 14px}</style><button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path/></svg></button><span hidden role="status"></span>`;
+ const btn=root.querySelector('button'),hint=root.querySelector('span');
+ const style=document.createElement('style');
+ style.textContent=`
+ body.cinema #zmmtg-root .speaker-active-container__video-frame,
+ body.cinema #zmmtg-root .speaker-active-container__video-frame video-player,
+ body.cinema #zmmtg-root .speaker-active-container__video-frame video-player>div,
+ body.cinema #zmmtg-root .speaker-active-container__video-frame :is(video,canvas){
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ max-width:none!important;max-height:none!important;object-fit:cover!important;transform:none!important;margin:0!important;pointer-events:none!important}
+ body.cinema #zmmtg-root :is(.self-video-container,.video-avatar__video) video{object-fit:cover!important}
+ body.cinema .stream-brand{top:calc(var(--viewer-safe-top) + 2px)}
+ body.cinema .stream-brand img{width:min(32vw,146px)}
+ `;
+ document.head.append(style);
+ let full=false,timer;
+ function label(){
+  btn.setAttribute('aria-label',full?'Показать весь кадр':'Развернуть видео');
+  btn.setAttribute('aria-pressed',String(full));
+  root.querySelector('path').setAttribute('d',full?'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5':'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6');
+ }
+ function set(value){
+  full=value;document.body.classList.toggle('cinema',full);label();
+  window.dispatchEvent(new Event('resize'));
+ }
+ function fits(){return tg?.isVersionAtLeast?.('8.0')&&tg.initData}
+ btn.onclick=()=>{
+  set(!full);
+  try{
+   if(fits()){
+    if(full&&!tg.isFullscreen)tg.requestFullscreen();
+    if(!full&&tg.isFullscreen)tg.exitFullscreen();
+   }else if(full&&document.fullscreenEnabled)document.documentElement.requestFullscreen().catch(()=>tg?.expand());
+   else if(!full&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+   else tg?.expand();
+  }catch(_){tg?.expand()}
+  clearTimeout(timer);hint.textContent=full?'На весь экран':'Кадр целиком';hint.hidden=false;timer=setTimeout(()=>hint.hidden=true,1400);
+ };
+ tg?.onEvent?.('fullscreenChanged',()=>{if(!tg.isFullscreen&&full)set(false)});
+ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&full)set(false)});
+ label();
+ return on=>{bar.hidden=!on;if(!on&&full)set(false)};
+}
 function deck(coach,session,token){
  const host=document.createElement('div');
  host.style.cssText='position:fixed;z-index:2147483647;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + '+(coach?'96px':'24px')+');pointer-events:none';
@@ -133,11 +183,12 @@ function deck(coach,session,token){
  return {enable,end,show(){host.hidden=false;update()},hide(){host.hidden=true;listen=false;stop()}};
 }
 
+const showCinema=cinema(true);
 const player=deck(true,session,()=>tg?.initData);
 $('start').disabled=!tg?.initData;
 if(!tg?.initData)$('message').textContent='Открой студию из NINJA.';
 function fail(){
- player.hide();
+ player.hide();showCinema(false);
  joining=false;$('start').hidden=false;$('close').hidden=true;
  studio.classList.remove('on','open');
  $('card').hidden=false;$('pill').hidden=true;
@@ -159,7 +210,7 @@ $('start').onclick=async()=>{
   ZoomMtg.init({leaveUrl:new URL('stream-ended.html?session='+session,location.href).href,
     patchJsMedia:true,disablePreview:false,enableHD:true,isSupportChat:false,
     success:()=>{try{ZoomMtg.join({...config,success:()=>{
-      player.show();
+      player.show();showCinema(true);
     },error:fail})}catch(_){fail()}},error:fail});
  }catch(_){fail()}
 };
