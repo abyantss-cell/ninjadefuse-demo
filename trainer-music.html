@@ -1,0 +1,98 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Музыка тренера</title>
+<style>
+*{box-sizing:border-box}body{background:#070807;color:#fafafa;margin:0;font:16px system-ui;min-height:100svh;display:grid;place-items:center;padding:24px 18px calc(20px + env(safe-area-inset-bottom))}main{width:min(100%,420px)}small{color:#a6acaa;font-size:13px}h1{font-size:34px;letter-spacing:-1px;margin:9px 0}section{margin:22px 0;background:#181a18;padding:20px;border:1px solid #ffffff14;border-radius:24px}header,footer{display:flex;justify-content:space-between;align-items:center}b{color:#44ff43;font-size:14px;font-variant-numeric:tabular-nums}progress{display:block;border:none;width:100%;height:5px;margin:20px 0 24px;accent-color:lime}progress::-webkit-progress-bar{background:#414341;border-radius:4px}progress::-webkit-progress-value{background:lime;border-radius:4px}button{font:600 16px system-ui;color:white;background:#303230;border:0;border-radius:30px;min-height:50px;padding:0 17px}button:disabled{opacity:.5}#toggle{background:lime;color:#081008;flex:1}footer{gap:10px}input{width:100%;accent-color:lime;height:42px;margin:12px 0}#local{width:100%}p{font-size:14px;color:#bbb;line-height:1.45;min-height:40px;margin:12px 6px}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<main><header><strong>Музыка тренера</strong><small id="number"></small></header>
+<section><header><small>Общий плейлист</small><b id="mode">Подключение</b></header>
+<h1 id="track">Загрузка…</h1><header><small id="bpm"></small><small id="timer"></small></header>
+<progress id="bar" max="48" value="0"></progress>
+<footer><button id="toggle" disabled>Запустить</button><button id="next" disabled>Дальше →</button></footer></section>
+<section><header><strong>Моя громкость</strong><b id="level">25%</b></header>
+<input id="volume" type="range" min="0" max="100" value="25" aria-label="Моя громкость"><button id="local" disabled>Включить у меня</button></section>
+<p id="info" role="status">Проверяем доступ…</p></main>
+<script>
+const $=id=>document.getElementById(id),tg=window.Telegram?.WebApp;
+tg?.ready();tg?.expand();
+const session=Number(new URLSearchParams(location.search).get('session'));
+$('number').textContent=session?'Занятие №'+session:'';
+let state,credential,anchor=0,ctx,gain,source,buffer,started,listen=false,closed=false,sending=false,polling=false;
+const cache=[];
+ function loop(index){
+   if(cache[index])return cache[index];
+   const beat=60/[100,120,80][index],rate=ctx.sampleRate;
+   const notes=[[220,262,330,294,220,196,262,247],[147,220,294,330,392,330,294,220],[196,247,294,370,330,294,247,220]][index];
+   const b=ctx.createBuffer(1,Math.round(beat*16*rate),rate),d=b.getChannelData(0);
+   for(let i=0;i<d.length;i++){
+     const t=i/rate,q=t%beat,n=notes[Math.floor(t/(beat*2))%8],w=2*Math.PI*n*q;
+     d[i]=Math.min(1,q*400,(beat-q)*100)*(
+       .16*Math.sin(w)*Math.exp(-q*6)+.12*Math.sin(w/2)*Math.exp(-q*3)+
+       .24*Math.sin(2*Math.PI*(45*q+8*(1-Math.exp(-q*22))))*Math.exp(-q*28));
+   }
+   return cache[index]=b;
+ }
+function stop(){if(source){source.stop();source.disconnect();source=null}}
+function enable(){
+ if(!ctx){
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  gain=ctx.createGain();gain.connect(ctx.destination);gain.gain.value=$('volume').value/100;
+ }
+ listen=true;
+ ctx.resume().catch(()=>{listen=false;render()});
+ if(!buffer){
+  const rate=ctx.sampleRate;
+  buffer=ctx.createBuffer(1,144*rate,rate);
+  for(let i=0;i<3;i++){
+   const part=loop(i).getChannelData(0);
+   for(let at=0;at<48*rate;at+=part.length)buffer.getChannelData(0).set(part,(48*i*rate)+at);
+  }
+ }
+}
+function render(){
+ const age=(performance.now()-anchor)/1000;
+ const ready=state&&!closed&&age<8;
+ $('toggle').disabled=$('next').disabled=!ready||sending;
+ $('local').disabled=!ready;
+ if(!ready){
+  stop();$('mode').textContent=closed?'Нет доступа':'Подключение';
+  $('info').textContent=closed?'Открой актуальную кнопку в NINJA.':'Подключаемся к плейлисту…';return;
+ }
+ const pos=(state.position+(state.running?age:0))%144,i=Math.floor(pos/48),t=pos%48;
+ $('track').textContent=['Разминка','Темп','Заминка'][i];
+ $('bpm').textContent=[100,120,80][i]+' BPM';
+ $('timer').textContent='0:'+String(Math.floor(t)).padStart(2,'0')+' / 0:48';
+ $('bar').value=t;
+ $('mode').textContent=state.running?'Играет':'На паузе';
+ $('toggle').textContent=state.running?'Пауза':'Запустить';
+ const audible=listen&&ctx?.state==='running';
+ $('local').textContent=audible?'Выключить у меня':listen?'Вернуть звук':'Включить у меня';
+ $('info').textContent=listen&&!audible?'Телефон приостановил музыку. Нажми «Вернуть звук».':'Запуск, пауза и смена трека действуют для всех. Громкость меняется только у тебя.';
+ if(!audible||!state.running){stop();return}
+ if(!source||Math.abs((ctx.currentTime-started)%144-pos)>.35){
+  stop();source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(gain);
+  source.start(0,pos);started=ctx.currentTime-pos;
+ }
+}
+async function update(op){
+ if(closed||sending||(!op&&polling))return;
+ if(op)sending=true;else polling=true;
+ const start=performance.now(),abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),4500);
+ try{
+  const r=await fetch('https://api.gloomnotgloom.com/api/trainer-music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,credential,init_data:credential?undefined:tg?.initData,op,version:state?.version}),signal:abort.signal});
+  if(r.status===403){closed=true;return}
+  if(!r.ok)return;
+  const v=await r.json();
+  if(!state||v.version>state.version||(v.version===state.version&&start>=anchor)){
+    state=v;credential=v.credential;anchor=(start+performance.now())/2;
+  }
+ }catch(_){if(op)$('info').textContent='Не удалось отправить команду. Проверь соединение.'}
+ finally{clearTimeout(timeout);if(op)sending=false;else polling=false;render()}
+}
+$('toggle').onclick=()=>{if(!state.running)enable();update(state.running?'pause':'play')};
+$('next').onclick=()=>update('next');
+$('local').onclick=()=>{if(listen&&ctx?.state==='running')listen=false;else enable();render()};
+$('volume').oninput=e=>{$('level').textContent=e.target.value+'%';if(gain)gain.gain.setTargetAtTime(e.target.value/100,ctx.currentTime,.04)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
+window.addEventListener('pagehide',()=>{stop();listen=false});
+setInterval(()=>update(),1200);setInterval(render,200);update();
+</script></html>
