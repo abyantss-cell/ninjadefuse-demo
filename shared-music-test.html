@@ -127,7 +127,7 @@ body.watching .speaker-active-container__video-frame video{bottom:var(--music-pa
    const pos=(state.position+(state.running?age:0))%(3*state.length);
    const index=Math.floor(pos/state.length),elapsed=pos%state.length;
    track.textContent=labels[index]+' · 0:'+String(Math.floor(elapsed)).padStart(2,'0');
-   if(!state.running){stop();status.textContent='Музыка на паузе у тренера.';return;}
+   if(!state.running){stop();status.textContent=state.version?'Музыка на паузе у тренера.':playing?'Музыка начнётся вместе с эфиром.':'Нажми «Включить» заранее. Музыка начнётся вместе с эфиром.';return;}
    if(!playing){status.textContent='Нажми «Включить», чтобы слушать вместе.';return;}
    if(ctx.state!=='running'){play.textContent='Продолжить';status.textContent='Нажми «Продолжить», чтобы вернуть звук.';return;}
    play.textContent='Выключить';
