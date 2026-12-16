@@ -1,10 +1,13 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><title>Zoom · Тренировка</title>
-<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<script>
+const embedded=window.parent!==window&&new URLSearchParams(location.search).get('zoomWindow')==='1';
+if(!embedded)document.write('<script src="https://telegram.org/js/telegram-web-app.js?65"><\/script>');
+</script>
 <style>
 html,body{margin:0;background:#050505;height:100%;width:100%}
-#entry{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:16px system-ui;background:#050505}
+#entry{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:16px system-ui;background:#050505}
 #entry[hidden]{display:none}
 #ticket{max-width:380px}
 #entry button{font:600 16px system-ui;border:0;border-radius:14px;background:#1675ed;color:white;padding:15px 32px}
@@ -18,8 +21,46 @@ html,body{margin:0;background:#050505;height:100%;width:100%}
 <script src="stream-session.js?v=1"></script><script src="stream-waiting.js?v=3"></script>
 <script>
 const statusEl=document.getElementById('status'),button=document.getElementById('join');
-const entry=document.getElementById('entry'),mini=window.Telegram?.WebApp;
+const entry=document.getElementById('entry'),mini=(embedded?window.parent:window).Telegram?.WebApp;
 const session=Number(new URLSearchParams(location.search).get('session'));
+// Give Zoom its own viewport so even fixed toolbars stay inside Telegram's safe area.
+function mountMeeting(app){
+ const frame=document.createElement('iframe');
+ frame.title='Zoom';
+ frame.allow="camera 'self'; microphone 'self'; autoplay 'self'; display-capture 'self'; fullscreen 'none'";
+ frame.style.cssText='position:fixed;border:0;display:block;background:#050505';
+ const target=new URL(location.pathname,location.origin);
+ target.searchParams.set('session',String(session));
+ target.searchParams.set('zoomWindow','1');
+ const probe=document.createElement('div');
+ probe.style.cssText='visibility:hidden;position:fixed;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+ document.body.replaceChildren(probe);
+ function layout(){
+  const css=getComputedStyle(probe);
+  function inset(side){
+   const device=Math.max(0,Number(app.safeAreaInset?.[side])||0,parseFloat(css.getPropertyValue('padding-'+side))||0);
+   const chrome=Math.max(0,Number(app.contentSafeAreaInset?.[side])||0);
+   const pending=side==='top'&&app.isFullscreen&&!chrome?48:0;
+   return Math.ceil(device+chrome+pending);
+  }
+  const t=inset('top'),b=inset('bottom'),l=inset('left'),r=inset('right');
+  const width=Math.max(1,window.innerWidth-l-r);
+  const height=Math.max(1,Math.min(window.innerHeight,app.viewportHeight||Infinity)-t-b);
+  Object.assign(frame.style,{top:t+'px',left:l+'px',width:width+'px',height:height+'px'});
+ }
+ function resize(){layout();requestAnimationFrame(layout)}
+ for(const event of ['safeAreaChanged','contentSafeAreaChanged','viewportChanged','fullscreenChanged','fullscreenFailed'])app.onEvent(event,resize);
+ window.addEventListener('resize',resize);
+ window.addEventListener('orientationchange',resize);
+ window.visualViewport?.addEventListener('resize',resize);
+ app.ready();app.expand();layout();
+ frame.src=target.href;
+ document.body.append(frame);
+}
+
+if(!embedded&&mini?.initData){
+ mountMeeting(mini);
+}else{
 let sdkReady=false,joinTimer,viewerToken='';
 function maximize(){
  if(!mini?.initData)return;
@@ -28,7 +69,7 @@ function maximize(){
   if(mini.isVersionAtLeast?.('8.0')&&!mini.isFullscreen)mini.requestFullscreen();
  }catch(_){/* Keep the expanded Telegram viewport when fullscreen isn't available. */}
 }
-mini?.ready();
+if(!embedded)mini?.ready();
 mini?.onEvent?.('fullscreenFailed',()=>mini.expand());
 mini?.onEvent?.('fullscreenChanged',()=>window.dispatchEvent(new Event('resize')));
 function joined(){
@@ -68,4 +109,5 @@ button.onclick=async()=>{
   connect(config,joined,true);
  }catch(e){fail(e)}
 };
+}
 </script></body></html>
