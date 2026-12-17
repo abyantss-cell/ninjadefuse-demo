@@ -1,0 +1,267 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><title>Zoom · Тренировка</title>
+<script>
+const embedded=window.parent!==window&&new URLSearchParams(location.search).get('zoomWindow')==='1';
+if(!embedded)document.write('<script src="https://telegram.org/js/telegram-web-app.js?65"><\/script>');
+</script>
+<style>
+html,body{margin:0;background:#050505;height:100%;width:100%}
+#entry{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:16px system-ui;background:#050505}
+#entry[hidden]{display:none}
+#ticket{max-width:380px}
+#entry button{font:600 16px system-ui;border:0;border-radius:14px;background:#1675ed;color:white;padding:15px 32px}
+#entry button:disabled{opacity:.6}
+#wait-clock{font-size:48px;font-variant-numeric:tabular-nums}
+#status,#wait-date{color:#bbb}
+
+body.clean #zmmtg-root :is(.meeting-header,#wc-header,.footer.assistant-footer,#wc-footer,#foot-bar,.video-avatar__avatar-footer,.video-avatar__name-tag,.video-avatar__group,.video-container__pagination,.speaker-active-container__switch-button,.speaker-active-container__arrow,.speaker-active-container__pin-spotlight-buttons,.video-container__switch-button,.video-container__arrow){
+ opacity:0!important;pointer-events:none!important;visibility:hidden!important;
+}
+body.clean #zmmtg-root :is(.meeting-header,.footer.assistant-footer,#wc-footer,#foot-bar) *{pointer-events:none!important}
+body.clean #zmmtg-root .speaker-active-container__video-frame :is(video,canvas){object-fit:cover!important}
+
+body.clean {overflow:hidden;background:#000}
+body.clean #zmmtg-root :is(.speaker-active-container__main-view,.speaker-active-container__wrap,.speaker-active-container__video-frame,.video-container__main-view,.video-container__video-frame,.video-container__player,.video-avatar__video,video-player-container,video-player,video-player>div){
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ max-width:none!important;max-height:none!important;transform:none!important;
+ border:0!important;border-radius:0!important;padding:0!important;margin:0!important;
+}
+body.clean #zmmtg-root :is(.speaker-active-container__video-frame,.video-container__video-frame,.video-avatar__video,video-player,.self-video-container) :is(video,canvas),
+body.clean #zmmtg-root video:not([hidden]){
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;
+ border:0!important;border-radius:0!important;margin:0!important;padding:0!important;
+}
+body.clean #zmmtg-root :is(.video-avatar__avatar-minimizefooter,.video-avatar__avatar-name,.video-avatar__quality,.video-container__footer,.video-container__talking-indicator){display:none!important}
+</style></head><body><main id="entry"><section id="ticket">
+<div id="waiting-details"><span class="wait-spinner" hidden></span><h1 id="wait-title"></h1><div id="wait-clock"></div><p id="wait-date"></p></div>
+<label style="display:block;margin-bottom:24px;line-height:1.6"><input type="checkbox" checked id="wide" style="accent-color:#1675ed"> Широкий кадр 4:3</label><button id="join" hidden>Повторить подключение</button><p id="status">Подключаем Zoom…</p>
+</section></main>
+<script src="stream-session.js?v=1"></script><script src="stream-waiting.js?v=3"></script>
+<script>
+const statusEl=document.getElementById('status'),button=document.getElementById('join');
+const entry=document.getElementById('entry'),mini=(embedded?window.parent:window).Telegram?.WebApp;
+const session=Number(new URLSearchParams(location.search).get('session'));
+// Give Zoom its own viewport so even fixed toolbars stay inside Telegram's safe area.
+function mountMeeting(app){
+ const frame=document.createElement('iframe');
+ frame.title='Zoom';
+ frame.allow="camera 'self'; microphone 'self'; autoplay 'self'; display-capture 'self'; fullscreen 'none'";
+ frame.style.cssText='position:fixed;border:0;display:block;background:#050505';
+ const target=new URL(location.pathname,location.origin);
+ target.searchParams.set('session',String(session));
+ target.searchParams.set('zoomWindow','1');
+ const probe=document.createElement('div');
+ probe.style.cssText='visibility:hidden;position:fixed;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+ document.body.replaceChildren(probe);
+ function layout(){
+  const css=getComputedStyle(probe);
+  function inset(side){
+   const device=Math.max(0,Number(app.safeAreaInset?.[side])||0,parseFloat(css.getPropertyValue('padding-'+side))||0);
+   const chrome=Math.max(0,Number(app.contentSafeAreaInset?.[side])||0);
+   const pending=side==='top'&&app.isFullscreen&&!chrome?48:0;
+   return Math.ceil(device+chrome+pending);
+  }
+  const edge=frame.dataset.edge==='1';
+  const t=edge?0:inset('top'),b=edge?0:inset('bottom'),l=edge?0:inset('left'),r=edge?0:inset('right');
+  frame.style.setProperty('--control-bottom',inset('bottom')+'px');
+  if(edge)frame.contentDocument?.documentElement.style.setProperty('--control-bottom',inset('bottom')+'px');
+  const width=Math.max(1,window.innerWidth-l-r);
+  const height=Math.max(1,Math.min(window.innerHeight,app.viewportHeight||Infinity)-t-b);
+  Object.assign(frame.style,{top:t+'px',left:l+'px',width:width+'px',height:height+'px'});
+ }
+ function resize(){layout();requestAnimationFrame(layout)}
+ for(const event of ['safeAreaChanged','contentSafeAreaChanged','viewportChanged','fullscreenChanged','fullscreenFailed'])app.onEvent(event,resize);
+ window.addEventListener('resize',resize);
+ window.addEventListener('orientationchange',resize);
+ window.visualViewport?.addEventListener('resize',resize);
+ frame.addEventListener('framing',layout);
+ app.ready();app.expand();layout();
+ frame.src=target.href;
+ document.body.append(frame);
+}
+
+if(!embedded&&mini?.initData){
+ mountMeeting(mini);
+}else{
+let sdkReady=false,joinTimer,viewerToken='';
+function maximize(){
+ if(!mini?.initData)return;
+ try{
+  mini.expand();
+  if(mini.isVersionAtLeast?.('8.0')&&!mini.isFullscreen)mini.requestFullscreen();
+ }catch(_){/* Keep the expanded Telegram viewport when fullscreen isn't available. */}
+}
+if(!embedded)mini?.ready();
+mini?.onEvent?.('fullscreenFailed',()=>mini.expand());
+mini?.onEvent?.('fullscreenChanged',()=>window.dispatchEvent(new Event('resize')));
+function installTrainerControls(){
+ const layer=document.createElement('div');
+ layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2147483646';
+ document.body.append(layer);
+ const ui=layer.attachShadow({mode:'open'});
+ const icons={
+  mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
+  camera:'M3 5h11q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V6q0-1 1-1Z M15 10l7-4v12l-7-4',
+  flip:'M3 11a9 9 0 0 1 15-6l2 2M20 2v5h-5M21 13a9 9 0 0 1-15 6l-2-2M4 22v-5h5',
+  end:'M6 6h12v12H6z'
+ };
+ const labels={mic:'Микрофон',camera:'Камера',flip:'Сменить камеру',end:'Завершить эфир'};
+ ui.innerHTML=`<style>
+ [hidden]{display:none!important}
+ nav{pointer-events:auto;position:absolute;bottom:calc(16px + var(--control-bottom,env(safe-area-inset-bottom,0px)));left:50%;transform:translateX(-50%);display:flex;gap:clamp(8px,3vw,16px);padding:0}
+ button{display:grid;place-items:center;border:1px solid #ffffff2b;color:white;background:#29292caa;width:clamp(44px,13vw,54px);height:clamp(44px,13vw,54px);border-radius:50%;cursor:pointer;font:600 15px system-ui}
+ button:active{background:#555}button:disabled{opacity:.4}
+ svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ #end,#yes{background:#eb334d}#end path{fill:white;stroke:white}
+ .off{color:#ff8990}.off svg line{display:block}line{display:none}
+ section{pointer-events:auto;position:absolute;inset:0;display:grid;place-items:center;background:#0008}
+ article{font:600 17px system-ui;color:#fff;text-align:center;padding:20px;border-radius:22px;background:#19191c;width:min(290px,75vw)}
+ article button{border-radius:24px;width:100%;margin-top:12px}
+ 
+body.clean {overflow:hidden;background:#000}
+body.clean #zmmtg-root :is(.speaker-active-container__main-view,.speaker-active-container__wrap,.speaker-active-container__video-frame,.video-container__main-view,.video-container__video-frame,.video-container__player,.video-avatar__video,video-player-container,video-player,video-player>div){
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ max-width:none!important;max-height:none!important;transform:none!important;
+ border:0!important;border-radius:0!important;padding:0!important;margin:0!important;
+}
+body.clean #zmmtg-root :is(.speaker-active-container__video-frame,.video-container__video-frame,.video-avatar__video,video-player,.self-video-container) :is(video,canvas),
+body.clean #zmmtg-root video:not([hidden]){
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;
+ border:0!important;border-radius:0!important;margin:0!important;padding:0!important;
+}
+body.clean #zmmtg-root :is(.video-avatar__avatar-minimizefooter,.video-avatar__avatar-name,.video-avatar__quality,.video-container__footer,.video-container__talking-indicator){display:none!important}
+</style><nav hidden aria-label="Управление эфиром">${Object.keys(icons).map(k=>`<button id="${k}" aria-label="${labels[k]}"><svg viewBox="0 0 24 24"><path d="${icons[k]}"/><line x1="2" y1="2" x2="22" y2="22"/></svg></button>`).join('')}</nav>
+ <section hidden><article role="dialog" aria-modal="true">Завершить эфир для всех?<button id="yes">Завершить эфир</button><button id="no">Продолжить эфир</button></article></section>`;
+ const nav=ui.querySelector('nav'),dialog=ui.querySelector('section'),get=id=>ui.getElementById(id);
+ const selectors={mic:'.join-audio-container__btn, .footer__join-audio-btn',camera:'.send-video-container__btn',flip:'.switch-camera-button:not(.switch-camera-button--hidden)'};
+ function native(id){
+  return document.querySelector('#zmmtg-root '+(id==='flip'?'.meeting-header':'.footer')+' '+selectors[id].split(',')[0])||document.getElementById('zmmtg-root')?.querySelector(selectors[id]);
+ }
+ let timer,refresh;
+ function hide(){clearTimeout(timer);clearInterval(refresh);nav.hidden=true}
+ function sync(){
+  for(const id of Object.keys(selectors)){
+   const btn=native(id),label=btn?.getAttribute('aria-label')||btn?.textContent||labels[id];
+   get(id).disabled=id==='flip'&&!btn;
+   get(id).setAttribute('aria-label',label.trim()||labels[id]);
+   get(id).classList.toggle('off',/unmute|join audio|start video|включить|подключить звук/i.test(label));
+  }
+ }
+ function show(){
+  hide();sync();nav.hidden=false;
+  timer=setTimeout(hide,3000);refresh=setInterval(sync,300);
+ }
+ function fallback(){
+  hide();dialog.hidden=true;
+  edgeVideo(false);
+  setTimeout(()=>{if(layer.isConnected)edgeVideo(true)},8000);
+ }
+ for(const id of Object.keys(selectors))get(id).onclick=()=>{
+  const target=native(id);
+  if(!target||target.disabled||target.getAttribute('aria-disabled')==='true'){fallback();return}
+  target.click();show()
+ };
+ get('end').onclick=()=>{hide();dialog.hidden=false;get('no').focus()};
+ get('no').onclick=()=>{dialog.hidden=true;show()};
+ get('yes').onclick=()=>{
+  get('yes').disabled=true;
+  const error=()=>{get('yes').disabled=false;fallback()};
+  try{ZoomMtg.endMeeting({success:()=>{hide();dialog.hidden=true;mini?.close?.()},error})?.catch?.(error)}catch(_){error()}
+ };
+ const controller=new AbortController();
+ document.addEventListener('click',e=>{
+  if(e.composedPath().includes(layer)||!dialog.hidden||!document.body.classList.contains('clean')||
+     e.target.closest('button,a,input,select,[role="button"],[role="dialog"],[role="menu"],.ReactModal__Content'))return;
+  if(nav.hidden)show();else hide();
+ },{capture:true,signal:controller.signal});
+ return ()=>{hide();controller.abort();layer.remove()};
+}
+
+let removeTools;
+function edgeVideo(enabled){
+ document.body.classList.toggle('clean',enabled);
+ if(embedded&&window.frameElement){
+  window.frameElement.dataset.edge=enabled?'1':'0';
+  window.frameElement.dispatchEvent(new parent.Event('framing'));
+ }
+}
+function joined(){
+ edgeVideo(true);
+ removeTools?.();removeTools=installTrainerControls();
+ clearTimeout(joinTimer);entry.hidden=true;entry.style.display='none';
+ maximize();
+ window.dispatchEvent(new Event('resize'));
+}
+function fail(e){
+ edgeVideo(false);removeTools?.();
+ clearTimeout(joinTimer);entry.hidden=false;entry.style.display='grid';
+ const root=document.getElementById('zmmtg-root');if(root)root.style.display='none';
+ button.disabled=false;button.hidden=false;
+ handleProblem(e||{});
+}
+function connect(config,success,preview){
+ const root=document.getElementById('zmmtg-root');if(root)root.style.display='block';
+ entry.hidden=true;entry.style.display='none';
+ ZoomMtg.init({leaveUrl:new URL('stream-ended.html?session='+session,location.href).href,
+  patchJsMedia:true,isLockBottom:true,videoHeader:false,disablePreview:!preview,enableHD:true,defaultView:'speaker',
+  leaveOnPageUnload:true,disableInvite:true,disableRecord:true,isSupportChat:false,
+  success:()=>{try{ZoomMtg.join({...config,success,error:fail})}catch(error){fail(error)}},error:fail});
+}
+async function loadSDK(){if(sdkReady)return;const v='6.10.5';for(const path of ['lib/vendor/react.min.js','lib/vendor/react-dom.min.js','lib/vendor/redux.min.js','lib/vendor/redux-thunk.min.js','lib/vendor/react-redux.min.js','lib/vendor/lodash.min.js'])await script(`https://source.zoom.us/${v}/${path}`);await script(`https://source.zoom.us/zoom-meeting-${v}.min.js`);ZoomMtg.setZoomJSLib(`https://source.zoom.us/${v}/lib`,'/av');ZoomMtg.preLoadWasm();ZoomMtg.prepareWebSDK();sdkReady=true;}
+function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Не удалось загрузить Zoom. Проверь соединение.'));document.head.appendChild(s);});}
+
+// Only the rehearsal host page opts into this camera preference.
+// The SDK still requests permission and selects the input device.
+function preferWideFront(devices){
+ if(!devices?.getUserMedia)return;
+ const capture=devices.getUserMedia.bind(devices);
+ const supported=devices.getSupportedConstraints?.()||{};
+ const value=v=>v?.exact??v?.ideal??v;
+ async function wideCapture(options){
+  const video=options?.video;
+  if(!video||!document.getElementById('wide').checked||
+    (video!==true&&value(video.facingMode)&&value(video.facingMode)!=='user'))return capture(options);
+  const stream=await capture(options);
+  const track=stream.getVideoTracks()[0];
+  try{
+   if(!track?.applyConstraints||!track.getSettings)return stream;
+   const current=track.getSettings();
+   const front=current.facingMode==='user'||(!current.facingMode&&
+    (value(video.facingMode)==='user'||/front|фронтал|передн|facetime/i.test(track.label)));
+   if(!front)return stream;
+   const caps=track.getCapabilities?.()||{};
+   const original=track.getConstraints?.()||{};
+   const next={...original};
+   if(supported.aspectRatio)next.aspectRatio={ideal:4/3};
+   if(supported.width)next.width={ideal:1280};
+   if(supported.height)next.height={ideal:960};
+   if(supported.resizeMode&&(!caps.resizeMode||caps.resizeMode.includes('none')))next.resizeMode={ideal:'none'};
+   if(supported.zoom&&Number.isFinite(caps.zoom?.min))next.zoom={ideal:caps.zoom.min};
+   if(track.readyState==='live')await track.applyConstraints(next);
+  }catch(_){/* Unsupported preferences leave the original working track in place. */}
+  return stream;
+ }
+ try{devices.getUserMedia=wideCapture}catch(_){/* Some WebViews expose a read-only method. */}
+}
+
+function handleProblem(e){statusEl.textContent=e.message||'Не удалось подключиться. Открой вход тренера в NINJA.'}
+mini?.expand();
+button.textContent='Начать эфир';button.hidden=false;statusEl.textContent='';
+button.onclick=async()=>{
+ if(button.disabled)return;
+ button.disabled=true;maximize();statusEl.textContent='Подключаем Zoom…';
+ try{
+  if(!mini?.initData)throw Error('Открой вход тренера в NINJA.');
+  if(!window.wideInstalled){preferWideFront(navigator.mediaDevices);window.wideInstalled=true}
+  await loadSDK();
+  const r=await fetch('https://api.gloomnotgloom.com/api/trainer-zoom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,init_data:mini.initData}),cache:'no-store'});
+  const config=await r.json();
+  if(!r.ok)throw Error(config.error);
+  connect(config,joined,true);
+ }catch(e){fail(e)}
+};
+}
+</script></body></html>
