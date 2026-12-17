@@ -1,0 +1,113 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><title>Zoom · Тренировка</title>
+<script>
+const embedded=window.parent!==window&&new URLSearchParams(location.search).get('zoomWindow')==='1';
+if(!embedded)document.write('<script src="https://telegram.org/js/telegram-web-app.js?65"><\/script>');
+</script>
+<style>
+html,body{margin:0;background:#050505;height:100%;width:100%}
+#entry{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;font:16px system-ui;background:#050505}
+#entry[hidden]{display:none}
+#ticket{max-width:380px}
+#entry button{font:600 16px system-ui;border:0;border-radius:14px;background:#1675ed;color:white;padding:15px 32px}
+#entry button:disabled{opacity:.6}
+#wait-clock{font-size:48px;font-variant-numeric:tabular-nums}
+#status,#wait-date{color:#bbb}
+#zmmtg-root .speaker-active-container__video-frame :is(video,canvas){object-fit:contain!important}
+</style></head><body><main id="entry"><section id="ticket">
+<div id="waiting-details"><span class="wait-spinner" hidden></span><h1 id="wait-title"></h1><div id="wait-clock"></div><p id="wait-date"></p></div>
+<button id="join" hidden>Повторить подключение</button><p id="status">Подключаем Zoom…</p>
+</section></main>
+<script src="stream-session.js?v=1"></script><script src="stream-waiting.js?v=3"></script>
+<script>
+const statusEl=document.getElementById('status'),button=document.getElementById('join');
+const entry=document.getElementById('entry'),mini=(embedded?window.parent:window).Telegram?.WebApp;
+const session=Number(new URLSearchParams(location.search).get('session'));
+// Give Zoom its own viewport so even fixed toolbars stay inside Telegram's safe area.
+function mountMeeting(app){
+ const frame=document.createElement('iframe');
+ frame.title='Zoom';
+ frame.allow="camera 'self'; microphone 'self'; autoplay 'self'; display-capture 'self'; fullscreen 'none'";
+ frame.style.cssText='position:fixed;border:0;display:block;background:#050505';
+ const target=new URL(location.pathname,location.origin);
+ target.searchParams.set('session',String(session));
+ target.searchParams.set('zoomWindow','1');
+ const probe=document.createElement('div');
+ probe.style.cssText='visibility:hidden;position:fixed;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+ document.body.replaceChildren(probe);
+ function layout(){
+  const css=getComputedStyle(probe);
+  function inset(side){
+   const device=Math.max(0,Number(app.safeAreaInset?.[side])||0,parseFloat(css.getPropertyValue('padding-'+side))||0);
+   const chrome=Math.max(0,Number(app.contentSafeAreaInset?.[side])||0);
+   const pending=side==='top'&&app.isFullscreen&&!chrome?48:0;
+   return Math.ceil(device+chrome+pending);
+  }
+  const t=inset('top'),b=inset('bottom'),l=inset('left'),r=inset('right');
+  const width=Math.max(1,window.innerWidth-l-r);
+  const height=Math.max(1,Math.min(window.innerHeight,app.viewportHeight||Infinity)-t-b);
+  Object.assign(frame.style,{top:t+'px',left:l+'px',width:width+'px',height:height+'px'});
+ }
+ function resize(){layout();requestAnimationFrame(layout)}
+ for(const event of ['safeAreaChanged','contentSafeAreaChanged','viewportChanged','fullscreenChanged','fullscreenFailed'])app.onEvent(event,resize);
+ window.addEventListener('resize',resize);
+ window.addEventListener('orientationchange',resize);
+ window.visualViewport?.addEventListener('resize',resize);
+ app.ready();app.expand();layout();
+ frame.src=target.href;
+ document.body.append(frame);
+}
+
+if(!embedded&&mini?.initData){
+ mountMeeting(mini);
+}else{
+let sdkReady=false,joinTimer,viewerToken='';
+function maximize(){
+ if(!mini?.initData)return;
+ try{
+  mini.expand();
+  if(mini.isVersionAtLeast?.('8.0')&&!mini.isFullscreen)mini.requestFullscreen();
+ }catch(_){/* Keep the expanded Telegram viewport when fullscreen isn't available. */}
+}
+if(!embedded)mini?.ready();
+mini?.onEvent?.('fullscreenFailed',()=>mini.expand());
+mini?.onEvent?.('fullscreenChanged',()=>window.dispatchEvent(new Event('resize')));
+function joined(){
+ clearTimeout(joinTimer);entry.hidden=true;entry.style.display='none';
+ maximize();
+ window.dispatchEvent(new Event('resize'));
+}
+function fail(e){
+ clearTimeout(joinTimer);entry.hidden=false;entry.style.display='grid';
+ const root=document.getElementById('zmmtg-root');if(root)root.style.display='none';
+ button.disabled=false;button.hidden=false;
+ handleProblem(e||{});
+}
+function connect(config,success,preview){
+ const root=document.getElementById('zmmtg-root');if(root)root.style.display='block';
+ entry.hidden=true;entry.style.display='none';
+ ZoomMtg.init({leaveUrl:new URL('stream-ended.html?session='+session,location.href).href,
+  patchJsMedia:true,disablePreview:!preview,enableHD:true,defaultView:'speaker',
+  leaveOnPageUnload:true,disableInvite:true,disableRecord:true,isSupportChat:false,
+  success:()=>{try{ZoomMtg.join({...config,success,error:fail})}catch(error){fail(error)}},error:fail});
+}
+async function loadSDK(){if(sdkReady)return;const v='6.10.5';for(const path of ['lib/vendor/react.min.js','lib/vendor/react-dom.min.js','lib/vendor/redux.min.js','lib/vendor/redux-thunk.min.js','lib/vendor/react-redux.min.js','lib/vendor/lodash.min.js'])await script(`https://source.zoom.us/${v}/${path}`);await script(`https://source.zoom.us/zoom-meeting-${v}.min.js`);ZoomMtg.setZoomJSLib(`https://source.zoom.us/${v}/lib`,'/av');ZoomMtg.preLoadWasm();ZoomMtg.prepareWebSDK();sdkReady=true;}
+function script(src){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(Error('Не удалось загрузить Zoom. Проверь соединение.'));document.head.appendChild(s);});}
+async function admitViewer(){
+ if(viewerToken)return;
+ if(!mini?.initData)throw Error('Откройте тестовую кнопку Mini App в Telegram.');
+ const session=Number(new URLSearchParams(location.search).get('session'));
+ const r=await fetch('https://api.gloomnotgloom.com/api/mini-stream/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session,init_data:mini.initData}),cache:'no-store'});
+ const v=await r.json();if(!r.ok)throw Error(v.error||'Нет доступа к тестовому эфиру.');viewerToken=v.token;
+}
+
+function handleProblem(e){showViewerProblem(e)}
+maximize();
+button.onclick=async()=>{document.querySelector('.wait-spinner').hidden=false;document.getElementById('back-to-bot')?.remove();button.hidden=true;button.disabled=true;statusEl.textContent='Подключаем Zoom…';try{await admitViewer();const token=viewerToken;const session=Number(new URLSearchParams(location.search).get('session'));if(!token||!Number.isInteger(session)||session<1)throw Error('Откройте билет в браузере, где была оплата.');const headers={Authorization:'Bearer '+token};const sr=await fetch('https://api.gloomnotgloom.com/api/state',{headers,cache:'no-store'});const state=await sr.json();if(!sr.ok)throw Error('Не удалось проверить билет. Обратитесь в поддержку.');await waitForTrainer(headers,session,state.csrf);const r=await fetch('https://api.gloomnotgloom.com/api/stream/join',{method:'POST',headers:{...headers,'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({session})});const c=await r.json();if(!r.ok)throw Error(c.error);await loadSDK();
+joinTimer=setTimeout(()=>fail({message:'Zoom не подтвердил подключение. Повтори вход.'}),45000);
+connect(c,()=>{joined();watchStreamEnd(headers,session,state.csrf,fail)},false);
+}catch(e){fail(e)}};
+button.onclick();
+}
+</script></body></html>
